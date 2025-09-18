@@ -1,0 +1,99 @@
+Сервис «Добавление товара в заказ» — Flask + SQLAlchemy (SQLite)
+Минимальный REST-сервис: добавляет товар в заказ.
++ проверка остатки на складе; при нехватке возвращает ошибку.
+
+Фреймворк: Flask
+ORM: SQLAlchemy 2.x
+БД: SQLite (файл app.db)
+Вся логика в одном файле: app.py
+
+1) Быстрый запуск локально
+
+Требования
+Python 3.10+ (ВАЖНО!)
+pip
+
+Установка и старт
+# клонируем проект
+git clone git@github.com:mkhlsurin/Aiti_Guru_Test.git
+cd Aiti_Guru_Test
+
+# создаем виртуальное окружение
+python3 -m venv .venv
+source .venv/bin/activate
+
+# поставим зависимости
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+# запустим сервис
+python app.py
+# по умолчанию слушает http://localhost:5000
+
+# Запуск в Docker
+
+Сборка
+docker build -t order-service:latest -f Dockerfile .
+
+Запуск
+docker run --rm -p 5000:5000 order-service:latest
+# сервис доступен на http://localhost:5000
+
+2) API
+
+Добавить товар в заказ
+POST /orders/{order_id}/items
+Content-Type: application/json
+Body:
+{
+  "product_id": <int>,
+  "quantity":   <int>   
+}
+
+Логика:
+
+Если позиция (order_id, product_id) уже есть → увеличиваем quantity.
+Иначе создаём новую строку и сохраняем unit_price из текущей цены товара.
+Со склада списывается добавленное количество (qty_on_hand уменьшается).
+
+Ошибки:
+400 — невалидные данные (не int, либо quantity <= 0)
+404 — не найден заказ или товар
+409 — недостаточно остатка на складе
+
+Ответ (201 — создано, 200 — обновлено):
+
+Пример ответа:
+
+{
+  "line_total": "2495.00",
+  "order_id": 1,
+  "product_id": 1,
+  "quantity": 5,
+  "unit_price": "499.00",
+  "remaining_stock": 5
+}
+
+3) Как протестировать?
+Старый добрый curl! Можно и в Postmane если нравится :)
+
+# добавим 2 телефона в заказ №1 
+curl -X POST http://localhost:5000/orders/1/items \
+  -H 'Content-Type: application/json' \
+  -d '{"product_id": 1, "quantity": 2}'
+
+# добавим ещё 3 телефона 
+curl -X POST http://localhost:5000/orders/1/items \
+  -H 'Content-Type: application/json' \
+  -d '{"product_id": 1, "quantity": 3}'
+
+# попытка списать больше остатка (409)
+curl -X POST http://localhost:5000/orders/1/items \
+  -H 'Content-Type: application/json' \
+  -d '{"product_id": 2, "quantity": 999}'
+
+# пример невалидного ввода (400)
+curl -X POST http://localhost:5000/orders/1/items \
+  -H 'Content-Type: application/json' \
+  -d '{"product_id": "abc", "quantity": 2}'
+
